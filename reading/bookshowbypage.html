@@ -144,12 +144,13 @@
             background: #222;
             color: #fff;
             border-radius: 999px;
-            padding: 6px 14px;
+            padding: 8px 16px;
             font-size: 13px;
             font-weight: 600;
             box-shadow: 0 8px 24px rgba(0,0,0,0.28);
             cursor: pointer;
             user-select: none;
+            pointer-events: auto;
         }
 
         /* 即時 Note 預覽氣泡 */
@@ -1241,7 +1242,7 @@
         rebuildNoteHitRects();
     }
 
-    // 反白偵測
+   // 反白偵測：優先在反白文字下方顯示「✏️ 寫 Note」，避開手機上方選單與底部控制列
     function handleSelectionChange() {
         const sel = window.getSelection();
         if (!sel || sel.isCollapsed || !contentArea.contains(sel.anchorNode) || !contentArea.contains(sel.focusNode)) {
@@ -1254,12 +1255,27 @@
             return;
         }
         const range = sel.getRangeAt(0);
-        const rect = range.getBoundingClientRect();
+        const rects = Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0);
+        const rect = rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
         if (!rect.width && !rect.height) return;
 
-        selectionToolbar.style.left = Math.min(window.innerWidth - 110, Math.max(12, rect.left + rect.width / 2 - 45)) + 'px';
-        selectionToolbar.style.top = Math.max(12, rect.top - 44) + 'px';
         selectionToolbar.style.display = 'block';
+        const tbRect = selectionToolbar.getBoundingClientRect();
+        const margin = 12;
+        const controlsReserve = 120; // 預留底部控制列安全高度
+
+        let left = rect.left + rect.width / 2 - tbRect.width / 2;
+        left = Math.max(margin, Math.min(window.innerWidth - tbRect.width - margin, left));
+
+        // 優先放在反白文字下方
+        let top = rect.bottom + 12;
+        if (top + tbRect.height > window.innerHeight - controlsReserve) {
+            // 下方空間不夠時改放上方，但避免貼死最頂端
+            top = Math.max(54, rect.top - tbRect.height - 12);
+        }
+
+        selectionToolbar.style.left = left + 'px';
+        selectionToolbar.style.top = top + 'px';
     }
 
     document.addEventListener('mouseup', () => setTimeout(handleSelectionChange, 10));
