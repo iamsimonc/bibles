@@ -152,6 +152,52 @@
             user-select: none;
         }
 
+        /* 即時 Note 預覽氣泡 */
+        #note-popover {
+            position: fixed;
+            display: none;
+            z-index: 10004;
+            max-width: min(320px, 86vw);
+            background: #1f2937;
+            color: #f9fafb;
+            border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-size: 13px;
+            line-height: 1.55;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.32);
+        }
+        body.dark-mode #note-popover {
+            background: #111827;
+            border-color: #4b5563;
+        }
+        .popover-quote {
+            font-size: 12px;
+            color: #93c5fd;
+            margin-bottom: 6px;
+            word-break: break-word;
+        }
+        .popover-note {
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .popover-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 8px;
+            padding-top: 6px;
+            border-top: 1px solid rgba(255,255,255,0.12);
+        }
+        .popover-actions button {
+            padding: 2px 6px;
+            font-size: 12px;
+            color: #7dd3fc;
+        }
+        .popover-actions button.danger {
+            color: #fca5a5;
+        }
+
         /* 底部功能表 */
         #reader-controls {
             position: fixed;
@@ -794,6 +840,15 @@
 
 <div id="selection-toolbar" onclick="openNoteModalFromSelection()">✏️ 寫 Note</div>
 
+<div id="note-popover" role="tooltip">
+    <div id="popover-quote" class="popover-quote"></div>
+    <div id="popover-note" class="popover-note"></div>
+    <div class="popover-actions">
+        <button type="button" onclick="editPopoverNote()">編輯</button>
+        <button type="button" class="danger" onclick="deletePopoverNote()">刪除</button>
+    </div>
+</div>
+
 <div id="reader-controls">
     <button onclick="changePage(-1)">◀</button>
     <button onclick="changeFontSize(-2)">A-</button>
@@ -873,12 +928,15 @@
 
     let activeSidebarTab = 'bookmarks';
     let searchScope = 'all';
-    let pendingSelection = null; // { startIndex, endIndex, quote, editingId }
+    let pendingSelection = null;
+    let activePopoverNoteId = null;
+    let hidePopoverTimer = null;
 
     const viewport = document.getElementById('book-viewport');
     const contentArea = document.getElementById('content-area');
     const highlightLayer = document.getElementById('highlight-layer');
     const selectionToolbar = document.getElementById('selection-toolbar');
+    const notePopover = document.getElementById('note-popover');
 
     function getTextNodesWithOffsets() {
         const walker = document.createTreeWalker(contentArea, NodeFilter.SHOW_TEXT, null);
@@ -971,6 +1029,7 @@
     }
 
     function changePage(dir) {
+        hideNotePopoverNow();
         const nextPage = currentPage + dir;
         if (nextPage < 0 || nextPage >= totalPages) return;
         currentPage = nextPage;
@@ -1014,6 +1073,69 @@
         return 0;
     }
 
+    /* 即時 Note 預覽氣泡控制 */
+    function positionPopover(targetRect) {
+        notePopover.style.display = 'block';
+        const popRect = notePopover.getBoundingClientRect();
+        const margin = 10;
+
+        let left = targetRect.left + targetRect.width / 2 - popRect.width / 2;
+        left = Math.max(margin, Math.min(window.innerWidth - popRect.width - margin, left));
+
+        let top = targetRect.top - popRect.height - 10;
+        if (top < margin) {
+            top = Math.min(window.innerHeight - popRect.height - margin, targetRect.bottom + 10);
+        }
+
+        notePopover.style.left = left + 'px';
+        notePopover.style.top = top + 'px';
+    }
+
+    function showNotePopover(noteId, targetEl) {
+        const target = notes.find(n => n.id === noteId);
+        if (!target || !targetEl) return;
+        clearTimeout(hidePopoverTimer);
+        activePopoverNoteId = noteId;
+        document.getElementById('popover-quote').innerText = `「${target.quote}」`;
+        document.getElementById('popover-note').innerText = target.note;
+        positionPopover(targetEl.getBoundingClientRect());
+    }
+
+    function scheduleHidePopover(delay = 180) {
+        clearTimeout(hidePopoverTimer);
+        hidePopoverTimer = setTimeout(() => {
+            notePopover.style.display = 'none';
+            activePopoverNoteId = null;
+        }, delay);
+    }
+
+    function hideNotePopoverNow() {
+        clearTimeout(hidePopoverTimer);
+        notePopover.style.display = 'none';
+        activePopoverNoteId = null;
+    }
+
+    function editPopoverNote() {
+        const id = activePopoverNoteId;
+        hideNotePopoverNow();
+        if (id) openNoteModalForEdit(id);
+    }
+
+    function deletePopoverNote() {
+        const id = activePopoverNoteId;
+        hideNotePopoverNow();
+        if (id) deleteNote(id);
+    }
+
+    notePopover.addEventListener('mouseenter', () => clearTimeout(hidePopoverTimer));
+    notePopover.addEventListener('mouseleave', () => scheduleHidePopover(140));
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.note-mark-box') && !e.target.closest('#note-popover')) {
+            hideNotePopoverNow();
+        }
+    });
+
     function renderHighlights() {
         highlightLayer.innerHTML = '';
         const contentRect = contentArea.getBoundingClientRect();
@@ -1036,7 +1158,7 @@
             highlightLayer.appendChild(box);
         });
 
-        // Note 標記（支援點擊編輯）
+        // Note 標記（電腦 Mouse Over 顯示；手機點一下顯示）
         notes.forEach((n) => {
             const range = createRangeFromOffsets(n.startIndex, n.endIndex);
             if (!range) return;
@@ -1044,12 +1166,22 @@
             rects.forEach((r) => {
                 const box = document.createElement('div');
                 box.className = 'note-mark-box';
-                box.title = n.note;
                 box.style.left = (r.left - contentRect.left) + 'px';
                 box.style.top = (r.top - contentRect.top) + 'px';
                 box.style.width = r.width + 'px';
                 box.style.height = r.height + 'px';
-                box.onclick = () => openNoteModalForEdit(n.id);
+
+                box.addEventListener('mouseenter', () => showNotePopover(n.id, box));
+                box.addEventListener('mouseleave', () => scheduleHidePopover(180));
+                box.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (activePopoverNoteId === n.id && notePopover.style.display === 'block') {
+                        hideNotePopoverNow();
+                    } else {
+                        showNotePopover(n.id, box);
+                    }
+                });
+
                 highlightLayer.appendChild(box);
             });
         });
@@ -1096,6 +1228,7 @@
     }
 
     function openNoteModalFromSelection() {
+        hideNotePopoverNow();
         const info = getOffsetsFromSelection();
         if (!info || !info.quote) return;
         pendingSelection = { ...info, editingId: null };
@@ -1170,7 +1303,7 @@
                 <div class="bk-text-wrap" onclick="jumpToCharIndex(${n.startIndex})">
                     <div class="bk-snippet">「${escapeHtml(n.quote)}」</div>
                     <div class="note-body">${escapeHtml(n.note)}</div>
-                    <div class="bk-meta">紀錄於 ${n.time} · 點擊編輯請於書中點選藍線</div>
+                    <div class="bk-meta">紀錄於 ${n.time} · 滑鼠移過或點選藍線可查看</div>
                 </div>
                 <span class="bk-del" onclick="deleteNote('${n.id}')">刪除</span>
             </div>
@@ -1223,6 +1356,7 @@
     }
 
     function jumpToCharIndex(charIndex) {
+        hideNotePopoverNow();
         paginate(charIndex);
         if (document.getElementById('sidebar').classList.contains('open')) toggleSidebar();
         closeSearchModal();
@@ -1240,6 +1374,7 @@
     }
 
     function toggleSidebar() {
+        hideNotePopoverNow();
         const sb = document.getElementById('sidebar');
         sb.classList.toggle('open');
         if (sb.classList.contains('open')) switchSidebarTab(activeSidebarTab);
@@ -1247,6 +1382,7 @@
 
     // 搜尋功能（電子書內容 + 筆記）
     function openSearchModal() {
+        hideNotePopoverNow();
         document.getElementById('search-modal').classList.add('open');
         const input = document.getElementById('search-input');
         input.focus();
@@ -1333,6 +1469,7 @@
 
     // 排版與偏好設定
     function applyWidth(keepPosition = false) {
+        hideNotePopoverNow();
         const anchor = keepPosition ? getFirstVisibleLineInfo().charIndex : null;
         document.documentElement.style.setProperty('--content-width', currentWidth + '%');
         document.getElementById('width-indicator').innerText = currentWidth + '%';
@@ -1346,6 +1483,7 @@
     }
 
     function applyFS(keepPosition = false) {
+        hideNotePopoverNow();
         const anchor = keepPosition ? getFirstVisibleLineInfo().charIndex : null;
         contentArea.style.setProperty('font-size', currentFontSize + 'px', 'important');
         contentArea.querySelectorAll('*').forEach(t => {
@@ -1391,6 +1529,7 @@
 
     let resizeTimer;
     window.addEventListener('resize', () => {
+        hideNotePopoverNow();
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => {
             paginate(getFirstVisibleLineInfo().charIndex);
