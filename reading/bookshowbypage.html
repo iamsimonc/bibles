@@ -2,12 +2,13 @@
 <html lang="zh-Hant">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>奧古斯丁書信130</title>
     <style>
         :root {
             --content-width: 35%;
             --page-gap: 40px;
+            --controls-reserve: 112px;
         }
 
         * {
@@ -16,8 +17,8 @@
 
         body {
             margin: 0;
-            padding: 0;
-            height: 100vh;
+            padding: env(safe-area-inset-top, 0px) 0 0 0;
+            height: 100dvh;
             overflow: hidden;
             background-color: #f8f5ee;
             color: #333;
@@ -38,10 +39,9 @@
             color: #d1d1d1 !important;
         }
 
-        /* 頂部資訊列（頁碼與快速書籤） */
+        /* 頂部資訊列 */
         #top-bar {
             width: 100%;
-            max-width: 100%;
             height: 44px;
             padding: 0 20px;
             display: flex;
@@ -51,9 +51,7 @@
             color: #777;
             flex-shrink: 0;
         }
-        body.dark-mode #top-bar {
-            color: #999;
-        }
+        body.dark-mode #top-bar { color: #999; }
 
         @media (min-width: 768px) {
             #top-bar {
@@ -70,28 +68,28 @@
         }
         #page-bookmark-btn.active {
             opacity: 1;
-            transform: scale(1.1);
+            transform: scale(1.12);
         }
 
-        /* 電子書可視視窗（固定高度，超出部分向右隱藏） */
+        /* 視窗：嚴格預留底部選單 + 安全區高度，確保文字在選單上方 */
         #book-viewport {
             position: relative;
             width: 100%;
-            flex: 1;
-            margin: 0 auto 95px auto; /* 預留底部控制列空間 */
-            padding: 10px 20px;
+            height: calc(100dvh - 44px - env(safe-area-inset-top, 0px) - var(--controls-reserve) - env(safe-area-inset-bottom, 0px));
+            margin: 0 auto;
+            padding: 8px 20px 12px 20px;
             overflow: hidden;
         }
 
         @media (min-width: 768px) {
             #book-viewport {
                 width: var(--content-width);
-                padding: 10px 0;
+                padding: 8px 0 12px 0;
             }
         }
 
-        /* 內容區：使用多欄排版實現由左向右翻頁 */
         #content-area {
+            position: relative;
             height: 100%;
             white-space: pre-wrap;
             word-wrap: break-word;
@@ -100,17 +98,40 @@
             column-gap: var(--page-gap);
             transition: transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
             will-change: transform;
+            z-index: 2;
+        }
+
+        /* 書籤行內標記覆蓋層（與 content-area 同步位移，不干擾分頁計算） */
+        #highlight-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            pointer-events: none;
+            transition: transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
+            will-change: transform;
+            z-index: 1;
+        }
+
+        .bk-mark-box {
+            position: absolute;
+            border-radius: 4px;
+            background: rgba(255, 213, 79, 0.42);
+            border-left: 3px solid #f59e0b;
+        }
+        body.dark-mode .bk-mark-box {
+            background: rgba(245, 158, 11, 0.28);
+            border-left-color: #fbbf24;
         }
 
         /* 底部功能表 */
         #reader-controls {
             position: fixed;
-            bottom: 22px;
-            left: 5%;
-            width: 90%;
-            max-width: 680px;
+            bottom: calc(16px + env(safe-area-inset-bottom, 0px));
             left: 50%;
             transform: translateX(-50%);
+            width: 92%;
+            max-width: 680px;
             background: rgba(255, 255, 255, 0.96);
             border: 1px solid #ccc;
             padding: 10px 8px;
@@ -135,18 +156,16 @@
             cursor: pointer;
             color: inherit;
         }
-        body.dark-mode button {
-            color: #eee;
-        }
+        body.dark-mode button { color: #eee; }
 
-        /* 側邊欄（書籤列表） */
+        /* 側邊欄 */
         #sidebar {
             position: fixed;
             top: 0;
             right: -100%;
             width: 85%;
             max-width: 380px;
-            height: 100%;
+            height: 100dvh;
             background: #fff;
             z-index: 10000;
             padding: 25px;
@@ -154,13 +173,8 @@
             box-shadow: -10px 0 30px rgba(0,0,0,0.2);
             overflow-y: auto;
         }
-        #sidebar.open {
-            right: 0;
-        }
-        body.dark-mode #sidebar {
-            background: #222;
-            color: #eee;
-        }
+        #sidebar.open { right: 0; }
+        body.dark-mode #sidebar { background: #222; color: #eee; }
 
         .list-item {
             padding: 14px 10px;
@@ -170,24 +184,16 @@
             align-items: flex-start;
             gap: 12px;
         }
-        body.dark-mode .list-item {
-            border-bottom-color: #3a3a3a;
-        }
+        body.dark-mode .list-item { border-bottom-color: #3a3a3a; }
 
-        .bk-text-wrap {
-            flex: 1;
-            cursor: pointer;
-        }
+        .bk-text-wrap { flex: 1; cursor: pointer; }
         .bk-snippet {
             font-size: 15px;
             line-height: 1.5;
             margin-bottom: 4px;
             word-break: break-word;
         }
-        .bk-meta {
-            font-size: 12px;
-            color: #888;
-        }
+        .bk-meta { font-size: 12px; color: #888; }
         .bk-del {
             color: #e53935;
             font-size: 14px;
@@ -205,8 +211,8 @@
 </div>
 
 <div id="book-viewport">
-    <div id="content-area">
-    奧古斯丁第 130 封信（約寫於公元 412 年）的收信人，是羅馬帝國晚期極具聲望的基督徒貴婦安尼西亞·法爾托尼亞·普羅巴（Anicia Faltonia Proba，卒於約 432 年）。她出身顯赫且家財萬貫，但在經歷戰亂逃亡與早年喪夫後，選擇在北非過著虔誠的信仰與修道生活。
+    <div id="highlight-layer"></div>
+    <div id="content-area">奧古斯丁第 130 封信（約寫於公元 412 年）的收信人，是羅馬帝國晚期極具聲望的基督徒貴婦安尼西亞·法爾托尼亞·普羅巴（Anicia Faltonia Proba，卒於約 432 年）。她出身顯赫且家財萬貫，但在經歷戰亂逃亡與早年喪夫後，選擇在北非過著虔誠的信仰與修道生活。
 以下為普羅巴的詳細身世與歷史背景：
 
 1. 顯赫的羅馬貴族世家
@@ -621,12 +627,9 @@
 因為，你的良⼼向上帝負責；⾄於彼此，你們除了互相相愛之外，什麼都不⽋。
 願那能充充⾜⾜成就⼀切、超過我們所求所想的主，垂聽你們的禱告。
     
-——奧古斯丁    
-    
-    </div>
+——奧古斯丁</div>
 </div>
 
-<!-- 底部控制列 -->
 <div id="reader-controls">
     <button onclick="changePage(-1)">◀</button>
     <button onclick="changeFontSize(-2)">A-</button>
@@ -642,7 +645,6 @@
     <button onclick="toggleSidebar()">📋</button>
 </div>
 
-<!-- 書籤側邊欄 -->
 <div id="sidebar">
     <h3>閱讀書籤</h3>
     <div id="bookmark-list"></div>
@@ -654,38 +656,59 @@
 <script>
     let currentFontSize = parseInt(localStorage.getItem('fSize')) || 20;
     let currentWidth = parseInt(localStorage.getItem('cWidth')) || 35;
-    let bookmarks = JSON.parse(localStorage.getItem('bks_v2')) || [];
+    let bookmarks = JSON.parse(localStorage.getItem('bks_v3')) || [];
 
     let currentPage = 0;
     let totalPages = 1;
-    let pageStep = 0; // 每頁寬度 + 欄距
+    let pageStep = 0;
     const PAGE_GAP = 40;
 
     const viewport = document.getElementById('book-viewport');
     const contentArea = document.getElementById('content-area');
+    const highlightLayer = document.getElementById('highlight-layer');
 
-    // 重新計算分頁尺寸與總頁數
+    function getTextNodesWithOffsets() {
+        const walker = document.createTreeWalker(contentArea, NodeFilter.SHOW_TEXT, null);
+        const list = [];
+        let node;
+        let offset = 0;
+        while ((node = walker.nextNode())) {
+            list.push({ node, start: offset, end: offset + node.nodeValue.length });
+            offset += node.nodeValue.length;
+        }
+        return list;
+    }
+
+    function extractSentence(fullText, startIdx) {
+        const slice = fullText.slice(startIdx, startIdx + 45);
+        const match = slice.match(/^[^\n。！？；：……]+[。！？；：……]?/);
+        let sentence = (match ? match[0] : slice).replace(/\s+/g, ' ').trim();
+        if (!sentence) sentence = fullText.slice(startIdx, startIdx + 30).trim();
+        if (sentence.length > 32) sentence = sentence.slice(0, 32) + '…';
+        return sentence;
+    }
+
     function paginate(keepCharIndex = null) {
-        const viewportStyle = window.getComputedStyle(viewport);
-        const padLeft = parseFloat(viewportStyle.paddingLeft);
-        const padRight = parseFloat(viewportStyle.paddingRight);
+        const style = window.getComputedStyle(viewport);
+        const padLeft = parseFloat(style.paddingLeft);
+        const padRight = parseFloat(style.paddingRight);
         const innerWidth = viewport.clientWidth - padLeft - padRight;
-
         if (innerWidth <= 0) return;
 
-        // 暫時歸零位移，避免量測錯誤
-        const prevTransition = contentArea.style.transition;
         contentArea.style.transition = 'none';
+        highlightLayer.style.transition = 'none';
         contentArea.style.transform = 'translateX(0px)';
+        highlightLayer.style.transform = 'translateX(0px)';
 
         contentArea.style.columnWidth = innerWidth + 'px';
         contentArea.style.columnGap = PAGE_GAP + 'px';
         contentArea.style.width = innerWidth + 'px';
 
-        // 強制瀏覽器重新排版後取得總寬度
         const scrollW = contentArea.scrollWidth;
         pageStep = innerWidth + PAGE_GAP;
         totalPages = Math.max(1, Math.round((scrollW + PAGE_GAP) / pageStep));
+
+        highlightLayer.style.width = scrollW + 'px';
 
         if (keepCharIndex !== null) {
             currentPage = findPageByCharIndex(keepCharIndex);
@@ -693,28 +716,34 @@
             currentPage = totalPages - 1;
         }
 
+        renderHighlights();
         applyPageTransform(false);
-        // 恢復動畫
+
         requestAnimationFrame(() => {
-            contentArea.style.transition = prevTransition || 'transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1)';
+            contentArea.style.transition = '';
+            highlightLayer.style.transition = '';
         });
     }
 
     function applyPageTransform(smooth = true) {
         if (!smooth) {
             contentArea.style.transition = 'none';
+            highlightLayer.style.transition = 'none';
         }
-        contentArea.style.transform = `translateX(${-currentPage * pageStep}px)`;
+        const tx = `translateX(${-currentPage * pageStep}px)`;
+        contentArea.style.transform = tx;
+        highlightLayer.style.transform = tx;
+
         document.getElementById('page-indicator').innerText = `${currentPage + 1} / ${totalPages}`;
         updatePageBookmarkIcon();
+
         if (!smooth) {
-            // 觸發重繪後恢復動畫
             contentArea.offsetHeight;
             contentArea.style.transition = '';
+            highlightLayer.style.transition = '';
         }
     }
 
-    // 左右翻頁
     function changePage(dir) {
         const nextPage = currentPage + dir;
         if (nextPage < 0 || nextPage >= totalPages) return;
@@ -722,87 +751,117 @@
         applyPageTransform(true);
     }
 
-    // 取得目前頁面「第一行」的字元索引與句子摘要
+    // 精準找出目前頁面「第一行」文字
     function getFirstVisibleLineInfo() {
         const vpRect = viewport.getBoundingClientRect();
-        const walker = document.createTreeWalker(contentArea, NodeFilter.SHOW_TEXT, null);
-        let node;
-        let globalOffset = 0;
+        const nodes = getTextNodesWithOffsets();
+        const fullText = contentArea.textContent;
 
-        while ((node = walker.nextNode())) {
-            const text = node.nodeValue;
+        for (const item of nodes) {
+            const text = item.node.nodeValue;
             for (let i = 0; i < text.length; i++) {
-                const ch = text[i];
-                if (ch.trim() === '') continue; // 略過空白與換行
+                if (text[i].trim() === '') continue;
 
                 const range = document.createRange();
-                range.setStart(node, i);
-                range.setEnd(node, i + 1);
+                range.setStart(item.node, i);
+                range.setEnd(item.node, i + 1);
                 const rect = range.getBoundingClientRect();
 
-                // 找到第一個落在當前可視頁面的字元
-                if (rect.width > 0 && rect.left >= vpRect.left - 5 && rect.top >= vpRect.top - 5) {
-                    const charIndex = globalOffset + i;
-                    const fullText = contentArea.textContent;
-                    let snippet = fullText.slice(charIndex, charIndex + 36).replace(/\s+/g, ' ').trim();
-                    if (fullText.length > charIndex + 36) snippet += '…';
+                const inHorizontal = rect.left >= vpRect.left - 2 && rect.right <= vpRect.right + 4;
+                const inVertical = rect.top >= vpRect.top - 2 && rect.bottom <= vpRect.bottom + 2;
+
+                if (rect.width > 0 && inHorizontal && inVertical) {
+                    const charIndex = item.start + i;
+                    const snippet = extractSentence(fullText, charIndex);
                     return { charIndex, snippet };
                 }
             }
-            globalOffset += text.length;
         }
-        return { charIndex: 0, snippet: contentArea.textContent.slice(0, 30).trim() };
+        return { charIndex: 0, snippet: extractSentence(fullText, 0) };
     }
 
-    // 根據字元索引找出目前排版下的對應頁碼
     function findPageByCharIndex(targetIndex) {
-        const contentLeft = contentArea.getBoundingClientRect().left; // 此時應為 0 位移
-        const walker = document.createTreeWalker(contentArea, NodeFilter.SHOW_TEXT, null);
-        let node;
-        let globalOffset = 0;
+        const contentLeft = contentArea.getBoundingClientRect().left;
+        const nodes = getTextNodesWithOffsets();
 
-        while ((node = walker.nextNode())) {
-            const len = node.nodeValue.length;
-            if (targetIndex < globalOffset + len) {
-                const localIdx = Math.max(0, targetIndex - globalOffset);
+        for (const item of nodes) {
+            if (targetIndex >= item.start && targetIndex < item.end) {
+                const localIdx = targetIndex - item.start;
                 const range = document.createRange();
-                range.setStart(node, localIdx);
-                range.setEnd(node, Math.min(len, localIdx + 1));
+                range.setStart(item.node, localIdx);
+                range.setEnd(item.node, Math.min(item.node.nodeValue.length, localIdx + 1));
                 const rect = range.getBoundingClientRect();
                 const relativeX = rect.left - contentLeft;
-                const page = Math.floor((relativeX + 10) / pageStep);
-                return Math.max(0, Math.min(totalPages - 1, page));
+                return Math.max(0, Math.min(totalPages - 1, Math.floor((relativeX + 10) / pageStep)));
             }
-            globalOffset += len;
         }
         return 0;
     }
 
-    // 儲存書籤（以該頁第一行作為定位錨點）
+    // 在電子書內容對應行繪製書籤標記
+    function renderHighlights() {
+        highlightLayer.innerHTML = '';
+        const contentRect = contentArea.getBoundingClientRect();
+        const nodes = getTextNodesWithOffsets();
+        const fullText = contentArea.textContent;
+
+        bookmarks.forEach((bk) => {
+            const targetIdx = bk.charIndex;
+            const len = Math.max(1, (bk.snippet || '').replace(/…$/, '').length);
+            const endIdx = Math.min(fullText.length, targetIdx + len);
+
+            const range = document.createRange();
+            let startSet = false, endSet = false;
+
+            for (const item of nodes) {
+                if (!startSet && targetIdx >= item.start && targetIdx <= item.end) {
+                    range.setStart(item.node, Math.min(item.node.nodeValue.length, targetIdx - item.start));
+                    startSet = true;
+                }
+                if (startSet && endIdx >= item.start && endIdx <= item.end) {
+                    range.setEnd(item.node, Math.min(item.node.nodeValue.length, endIdx - item.start));
+                    endSet = true;
+                    break;
+                }
+            }
+            if (!startSet || !endSet) return;
+
+            const rects = Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0);
+            if (rects.length === 0) return;
+
+            // 只取第一行範圍作為該行標記
+            const firstRect = rects[0];
+            const box = document.createElement('div');
+            box.className = 'bk-mark-box';
+            box.style.left = (firstRect.left - contentRect.left - 4) + 'px';
+            box.style.top = (firstRect.top - contentRect.top) + 'px';
+            box.style.width = Math.min(firstRect.width + 8, pageStep - 16) + 'px';
+            box.style.height = firstRect.height + 'px';
+            highlightLayer.appendChild(box);
+        });
+    }
+
     function addBookmark() {
         const { charIndex, snippet } = getFirstVisibleLineInfo();
-        const exists = bookmarks.some(b => Math.abs(b.charIndex - charIndex) <= 3);
+        const exists = bookmarks.some(b => Math.abs(b.charIndex - charIndex) <= 2);
         if (exists) {
-            alert('此頁首行已在書籤紀錄中');
+            alert('此頁首行已加入書籤');
             return;
         }
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         bookmarks.unshift({ charIndex, snippet, time });
-        localStorage.setItem('bks_v2', JSON.stringify(bookmarks));
+        localStorage.setItem('bks_v3', JSON.stringify(bookmarks));
+        renderHighlights();
         updatePageBookmarkIcon();
         renderBks();
-        alert(`已儲存書籤：\n「${snippet}」`);
     }
 
-    // 檢查目前頁面是否已有書籤，更新右上角圖示狀態
     function updatePageBookmarkIcon() {
         const btn = document.getElementById('page-bookmark-btn');
-        const info = getFirstVisibleLineInfo();
-        const isSaved = bookmarks.some(b => findPageByCharIndex(b.charIndex) === currentPage || Math.abs(b.charIndex - info.charIndex) <= 3);
+        const isSaved = bookmarks.some(b => findPageByCharIndex(b.charIndex) === currentPage);
         btn.classList.toggle('active', isSaved);
     }
 
-    // 渲染書籤列表
     function renderBks() {
         const container = document.getElementById('bookmark-list');
         if (bookmarks.length === 0) {
@@ -820,21 +879,19 @@
         `).join('');
     }
 
-    // 跳轉至指定書籤
     function jumpToBookmark(charIndex) {
-        // 先重新量測以防排版變動，並直接定位到包含該字元的頁面
         paginate(charIndex);
         toggleSidebar();
     }
 
     function delBk(i) {
         bookmarks.splice(i, 1);
-        localStorage.setItem('bks_v2', JSON.stringify(bookmarks));
+        localStorage.setItem('bks_v3', JSON.stringify(bookmarks));
+        renderHighlights();
         renderBks();
         updatePageBookmarkIcon();
     }
 
-    // 調整寬度：保留目前閱讀的第一行位置
     function applyWidth(keepPosition = false) {
         const anchor = keepPosition ? getFirstVisibleLineInfo().charIndex : null;
         document.documentElement.style.setProperty('--content-width', currentWidth + '%');
@@ -850,7 +907,6 @@
         applyWidth(true);
     }
 
-    // 調整字體大小：保留目前閱讀的第一行位置
     function applyFS(keepPosition = false) {
         const anchor = keepPosition ? getFirstVisibleLineInfo().charIndex : null;
         contentArea.style.setProperty('font-size', currentFontSize + 'px', 'important');
@@ -883,25 +939,20 @@
         }
     }
 
-    // 鍵盤左右鍵翻頁
     document.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowRight') changePage(1);
         if (e.key === 'ArrowLeft') changePage(-1);
     });
 
-    // 手機觸控左右滑動翻頁
     let touchStartX = 0;
     viewport.addEventListener('touchstart', (e) => {
         touchStartX = e.changedTouches[0].screenX;
     }, { passive: true });
     viewport.addEventListener('touchend', (e) => {
         const diff = touchStartX - e.changedTouches[0].screenX;
-        if (Math.abs(diff) > 45) {
-            changePage(diff > 0 ? 1 : -1);
-        }
+        if (Math.abs(diff) > 45) changePage(diff > 0 ? 1 : -1);
     }, { passive: true });
 
-    // 視窗縮放時自動重新分頁並保持當前閱讀行
     let resizeTimer;
     window.addEventListener('resize', () => {
         clearTimeout(resizeTimer);
