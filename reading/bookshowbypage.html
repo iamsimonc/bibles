@@ -109,7 +109,7 @@
             pointer-events: none;
             transition: transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
             will-change: transform;
-            z-index: 1;
+            z-index: 3;
         }
 
         .bk-mark-box {
@@ -117,6 +117,7 @@
             border-radius: 4px;
             background: rgba(255, 213, 79, 0.42);
             border-left: 3px solid #f59e0b;
+            pointer-events: none;
         }
         body.dark-mode .bk-mark-box {
             background: rgba(245, 158, 11, 0.28);
@@ -128,8 +129,7 @@
             border-radius: 3px;
             background: rgba(56, 189, 248, 0.28);
             border-bottom: 2px solid #0284c7;
-            pointer-events: auto;
-            cursor: pointer;
+            pointer-events: none;
         }
         body.dark-mode .note-mark-box {
             background: rgba(56, 189, 248, 0.22);
@@ -931,6 +931,7 @@
     let pendingSelection = null;
     let activePopoverNoteId = null;
     let hidePopoverTimer = null;
+    let noteHitRects = [];
 
     const viewport = document.getElementById('book-viewport');
     const contentArea = document.getElementById('content-area');
@@ -1130,8 +1131,70 @@
     notePopover.addEventListener('mouseenter', () => clearTimeout(hidePopoverTimer));
     notePopover.addEventListener('mouseleave', () => scheduleHidePopover(140));
 
+    function rebuildNoteHitRects() {
+        noteHitRects = [];
+        highlightLayer.querySelectorAll('.note-mark-box[data-note-id]').forEach((box) => {
+            noteHitRects.push({ noteId: box.dataset.noteId, el: box });
+        });
+    }
+
+    function findNoteAtPoint(clientX, clientY) {
+        const pad = 4;
+        for (let i = noteHitRects.length - 1; i >= 0; i--) {
+            const item = noteHitRects[i];
+            const r = item.el.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0) continue;
+            if (
+                clientX >= r.left - pad &&
+                clientX <= r.right + pad &&
+                clientY >= r.top - pad &&
+                clientY <= r.bottom + pad
+            ) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    // 電腦：滑鼠移過有 Note 的文字時自動顯示氣泡
+    document.addEventListener('mousemove', (e) => {
+        if (e.pointerType === 'touch') return;
+        if (e.target.closest('#note-popover') || e.target.closest('#note-modal') ||
+            e.target.closest('#search-modal') || e.target.closest('#sidebar')) {
+            clearTimeout(hidePopoverTimer);
+            return;
+        }
+
+        const hit = findNoteAtPoint(e.clientX, e.clientY);
+        if (hit) {
+            if (activePopoverNoteId !== hit.noteId || notePopover.style.display !== 'block') {
+                showNotePopover(hit.noteId, hit.el);
+            } else {
+                clearTimeout(hidePopoverTimer);
+            }
+        } else if (notePopover.style.display === 'block') {
+            scheduleHidePopover(180);
+        }
+    });
+
+    // 手機 / 桌機點一下：若點在有 Note 的文字上，直接顯示氣泡
+    contentArea.addEventListener('click', (e) => {
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed) return;
+
+        const hit = findNoteAtPoint(e.clientX, e.clientY);
+        if (hit) {
+            e.stopPropagation();
+            if (activePopoverNoteId === hit.noteId && notePopover.style.display === 'block') {
+                hideNotePopoverNow();
+            } else {
+                showNotePopover(hit.noteId, hit.el);
+            }
+        }
+    });
+
     document.addEventListener('click', (e) => {
-        if (!e.target.closest('.note-mark-box') && !e.target.closest('#note-popover')) {
+        if (!e.target.closest('#content-area') && !e.target.closest('#note-popover')) {
             hideNotePopoverNow();
         }
     });
@@ -1158,7 +1221,7 @@
             highlightLayer.appendChild(box);
         });
 
-        // Note 標記（電腦 Mouse Over 顯示；手機點一下顯示）
+        // Note 標記
         notes.forEach((n) => {
             const range = createRangeFromOffsets(n.startIndex, n.endIndex);
             if (!range) return;
@@ -1166,25 +1229,16 @@
             rects.forEach((r) => {
                 const box = document.createElement('div');
                 box.className = 'note-mark-box';
+                box.dataset.noteId = n.id;
                 box.style.left = (r.left - contentRect.left) + 'px';
                 box.style.top = (r.top - contentRect.top) + 'px';
                 box.style.width = r.width + 'px';
                 box.style.height = r.height + 'px';
-
-                box.addEventListener('mouseenter', () => showNotePopover(n.id, box));
-                box.addEventListener('mouseleave', () => scheduleHidePopover(180));
-                box.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (activePopoverNoteId === n.id && notePopover.style.display === 'block') {
-                        hideNotePopoverNow();
-                    } else {
-                        showNotePopover(n.id, box);
-                    }
-                });
-
                 highlightLayer.appendChild(box);
             });
         });
+
+        rebuildNoteHitRects();
     }
 
     // 反白偵測
