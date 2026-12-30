@@ -2,121 +2,426 @@
 <html lang="zh-Hant">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>奧古斯丁書信130</title>
-   <style>
-    /* 1. 定義 CSS 變數：預設電腦版寬度為 35% */
-    :root {
-        --content-width: 35%;
-    }
-
-    body {
-        margin: 0;
-        padding: 20px 15px 160px 15px;
-        background-color: #f8f5ee;
-        color: #333;
-        font-family: -apple-system, sans-serif;
-        transition: background-color 0.3s;
-        line-height: 1.8;
-    }
-
-    body.dark-mode { background-color: #1a1a1a !important; color: #d1d1d1 !important; }
-    body.dark-mode #content-area * {
-        background-color: transparent !important;
-        color: #d1d1d1 !important;
-    }
-
-    /* 2. 內容區：套用動態變數 var(--content-width) */
-    #content-area {
-        white-space: pre-wrap;
-        word-wrap: break-word;
-        width: 100%;
-        max-width: 100%;
-        box-sizing: border-box;
-    }
-
-    @media (min-width: 768px) {
-        #content-area {
-            width: var(--content-width); /* 使用動態寬度 */
-            margin: 0 auto;
+    <style>
+        :root {
+            --content-width: 35%;
+            --page-gap: 40px;
+            --controls-reserve: 112px;
         }
-    }
 
-    /* 功能表 */
-    #reader-controls {
-        position: fixed;
-        bottom: 25px;
-        left: 5%;
-        width: 90%;
-        background: rgba(255, 255, 255, 0.98);
-        border: 1px solid #ccc;
-        padding: 12px 0;
-        z-index: 9999;
-        display: flex;
-        justify-content: space-evenly;
-        align-items: center;
-        border-radius: 50px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-    }
-    body.dark-mode #reader-controls { background: #333; border-color: #555; }
+        * {
+            box-sizing: border-box;
+        }
 
-    button {
-        border: none;
-        background: transparent;
-        font-size: 18px;
-        font-weight: bold;
-        padding: 8px;
-        cursor: pointer;
-    }
-    body.dark-mode button { color: #eee; }
+        body {
+            margin: 0;
+            padding: env(safe-area-inset-top, 0px) 0 0 0;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: #f8f5ee;
+            color: #333;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
 
-    #sidebar {
-        position: fixed; top: 0; right: -100%; width: 85%; height: 100%;
-        background: #fff; z-index: 10000; padding: 25px; transition: 0.4s;
-        box-shadow: -10px 0 30px rgba(0,0,0,0.2);
-        overflow-y: auto;
-    }
-    #sidebar.open { right: 0; }
-    body.dark-mode #sidebar { background: #222; color: #eee; }
+        body.dark-mode {
+            background-color: #1a1a1a !important;
+            color: #d1d1d1 !important;
+        }
 
-    .list-item {
-        padding: 15px;
-        border-bottom: 1px solid #eee;
-        font-size: 16px;
-        display: flex;
-        justify-content: space-between;
-    }
-</style>
+        body.dark-mode #content-area * {
+            background-color: transparent !important;
+            color: #d1d1d1 !important;
+        }
+
+        /* 頂部資訊列 */
+        #top-bar {
+            width: 100%;
+            height: 44px;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            color: #777;
+            flex-shrink: 0;
+        }
+        body.dark-mode #top-bar { color: #999; }
+
+        @media (min-width: 768px) {
+            #top-bar {
+                width: var(--content-width);
+                padding: 0;
+            }
+        }
+
+        #page-bookmark-btn {
+            font-size: 18px;
+            padding: 4px 8px;
+            opacity: 0.45;
+            transition: opacity 0.2s, transform 0.2s;
+        }
+        #page-bookmark-btn.active {
+            opacity: 1;
+            transform: scale(1.12);
+        }
+
+        /* 視窗：嚴格預留底部選單 + 安全區高度 */
+        #book-viewport {
+            position: relative;
+            width: 100%;
+            height: calc(100dvh - 44px - env(safe-area-inset-top, 0px) - var(--controls-reserve) - env(safe-area-inset-bottom, 0px));
+            margin: 0 auto;
+            padding: 8px 20px 12px 20px;
+            overflow: hidden;
+        }
+
+        @media (min-width: 768px) {
+            #book-viewport {
+                width: var(--content-width);
+                padding: 8px 0 12px 0;
+            }
+        }
+
+        #content-area {
+            position: relative;
+            height: 100%;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            line-height: 1.8;
+            column-fill: auto;
+            column-gap: var(--page-gap);
+            transition: transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
+            will-change: transform;
+            z-index: 2;
+        }
+
+        #highlight-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            pointer-events: none;
+            transition: transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
+            will-change: transform;
+            z-index: 3;
+        }
+
+        .bk-mark-box {
+            position: absolute;
+            border-radius: 4px;
+            background: rgba(255, 213, 79, 0.42);
+            border-left: 3px solid #f59e0b;
+            pointer-events: none;
+        }
+        body.dark-mode .bk-mark-box {
+            background: rgba(245, 158, 11, 0.28);
+            border-left-color: #fbbf24;
+        }
+
+        .note-mark-box {
+            position: absolute;
+            border-radius: 3px;
+            background: rgba(56, 189, 248, 0.28);
+            border-bottom: 2px solid #0284c7;
+            pointer-events: none;
+        }
+        body.dark-mode .note-mark-box {
+            background: rgba(56, 189, 248, 0.22);
+            border-bottom-color: #38bdf8;
+        }
+
+        /* 反白後浮動按鈕 */
+        #selection-toolbar {
+            position: fixed;
+            display: none;
+            z-index: 10002;
+            background: #222;
+            color: #fff;
+            border-radius: 999px;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+            cursor: pointer;
+            user-select: none;
+            pointer-events: auto;
+        }
+
+        /* 即時 Note 預覽氣泡 */
+        #note-popover {
+            position: fixed;
+            display: none;
+            z-index: 10004;
+            max-width: min(320px, 86vw);
+            background: #1f2937;
+            color: #f9fafb;
+            border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-size: 13px;
+            line-height: 1.55;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.32);
+        }
+        body.dark-mode #note-popover {
+            background: #111827;
+            border-color: #4b5563;
+        }
+        .popover-quote {
+            font-size: 12px;
+            color: #93c5fd;
+            margin-bottom: 6px;
+            word-break: break-word;
+        }
+        .popover-note {
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .popover-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 8px;
+            padding-top: 6px;
+            border-top: 1px solid rgba(255,255,255,0.12);
+        }
+        .popover-actions button {
+            padding: 2px 6px;
+            font-size: 12px;
+            color: #7dd3fc;
+        }
+        .popover-actions button.danger {
+            color: #fca5a5;
+        }
+
+        /* 底部功能表 */
+        #reader-controls {
+            position: fixed;
+            bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+            left: 50%;
+            transform: translateX(-50%);
+            width: 94%;
+            max-width: 720px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid #ccc;
+            padding: 10px 6px;
+            z-index: 9999;
+            display: flex;
+            justify-content: space-evenly;
+            align-items: center;
+            border-radius: 50px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        body.dark-mode #reader-controls {
+            background: #2c2c2c;
+            border-color: #555;
+        }
+
+        button {
+            border: none;
+            background: transparent;
+            font-size: 15px;
+            font-weight: bold;
+            padding: 6px 6px;
+            cursor: pointer;
+            color: inherit;
+        }
+        body.dark-mode button { color: #eee; }
+
+        /* 側邊欄 */
+        #sidebar {
+            position: fixed;
+            top: 0;
+            right: -100%;
+            width: 88%;
+            max-width: 400px;
+            height: 100dvh;
+            background: #fff;
+            z-index: 10000;
+            padding: 22px;
+            transition: right 0.35s ease;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.2);
+            overflow-y: auto;
+        }
+        #sidebar.open { right: 0; }
+        body.dark-mode #sidebar { background: #222; color: #eee; }
+
+        .tab-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 8px;
+            border-radius: 8px;
+            background: #efefef;
+            color: #333;
+            font-size: 14px;
+        }
+        body.dark-mode .tab-btn { background: #333; color: #ddd; }
+        .tab-btn.active {
+            background: #2563eb;
+            color: #fff;
+        }
+
+        .list-item {
+            padding: 13px 8px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        body.dark-mode .list-item { border-bottom-color: #3a3a3a; }
+
+        .bk-text-wrap { flex: 1; cursor: pointer; }
+        .bk-snippet {
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 4px;
+            word-break: break-word;
+        }
+        .note-body {
+            font-size: 13px;
+            color: #0369a1;
+            background: rgba(56, 189, 248, 0.14);
+            padding: 6px 8px;
+            border-radius: 6px;
+            margin-bottom: 4px;
+            white-space: pre-wrap;
+        }
+        body.dark-mode .note-body {
+            color: #7dd3fc;
+            background: rgba(56, 189, 248, 0.12);
+        }
+        .bk-meta { font-size: 12px; color: #888; }
+        .bk-del {
+            color: #e53935;
+            font-size: 13px;
+            cursor: pointer;
+            flex-shrink: 0;
+            padding-top: 2px;
+        }
+
+        /* 彈窗共用（Note 編輯 / 搜尋） */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.45);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10005;
+            padding: 18px;
+        }
+        .modal-backdrop.open { display: flex; }
+
+        .modal-card {
+            width: 100%;
+            max-width: 480px;
+            max-height: 82dvh;
+            overflow-y: auto;
+            background: #fff;
+            color: #222;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 20px 45px rgba(0,0,0,0.3);
+        }
+        body.dark-mode .modal-card {
+            background: #242424;
+            color: #eee;
+        }
+
+        .quote-box {
+            font-size: 13px;
+            padding: 10px 12px;
+            border-left: 3px solid #0284c7;
+            background: rgba(2, 132, 199, 0.08);
+            border-radius: 6px;
+            margin-bottom: 12px;
+        }
+
+        textarea, input[type="search"] {
+            width: 100%;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 15px;
+            font-family: inherit;
+            background: transparent;
+            color: inherit;
+        }
+        body.dark-mode textarea,
+        body.dark-mode input[type="search"] {
+            border-color: #555;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 14px;
+        }
+        .btn-primary {
+            background: #2563eb;
+            color: #fff;
+            padding: 9px 16px;
+            border-radius: 10px;
+        }
+        .btn-secondary {
+            background: #e5e7eb;
+            color: #222;
+            padding: 9px 14px;
+            border-radius: 10px;
+        }
+        body.dark-mode .btn-secondary {
+            background: #3a3a3a;
+            color: #eee;
+        }
+
+        .search-result-item {
+            padding: 12px 6px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+        }
+        body.dark-mode .search-result-item { border-bottom-color: #3a3a3a; }
+        .search-badge {
+            display: inline-block;
+            font-size: 11px;
+            padding: 2px 7px;
+            border-radius: 999px;
+            margin-right: 6px;
+            background: #e0f2fe;
+            color: #0369a1;
+        }
+        .search-badge.note {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        mark.hit {
+            background: #fde047;
+            color: #111;
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+    </style>
 </head>
 <body>
 
-<!-- 新增了 ↔- 及 ↔+ 寬度控制按鈕 -->
-<div id="reader-controls">
-    <button onclick="changePage(-1)">◀</button>
-    <button onclick="changeFontSize(-2)">A-</button>
-    <span id="size-indicator" style="font-size:12px;">100%</span>
-    <button onclick="changeFontSize(2)">A+</button>
-    
-    <button onclick="changeWidth(-5)">↔-</button>
-    <span id="width-indicator" style="font-size:12px;">35%</span>
-    <button onclick="changeWidth(5)">↔+</button>
-    
-    <button onclick="changePage(1)">▶</button>
-    <button onclick="toggleDarkMode()">🌓</button>
-    <button onclick="toggleSidebar()">📋</button>
+<div id="top-bar">
+    <span id="page-indicator">1 / 1</span>
+    <button id="page-bookmark-btn" title="書籤此頁" onclick="addBookmark()">🔖</button>
 </div>
 
-<div id="sidebar">
-    <h3>閱讀紀錄</h3>
-    <div id="bookmark-list"></div>
-    <hr>
-    <button onclick="addBookmark()" style="width:100%; padding:12px; background:#4CAF50; color:white; border:none; border-radius:10px; font-size:16px;">🔖 儲存目前位置</button>
-    <button onclick="toggleSidebar()" style="width:100%; margin-top:15px; padding:10px; background:#eee; border:none; border-radius:10px;">關閉</button>
-</div>
-
-<div id="content-area">
-
-奧古斯丁第 130 封信（約寫於公元 412 年）的收信人，是羅馬帝國晚期極具聲望的基督徒貴婦安尼西亞·法爾托尼亞·普羅巴（Anicia Faltonia Proba，卒於約 432 年）。她出身顯赫且家財萬貫，但在經歷戰亂逃亡與早年喪夫後，選擇在北非過著虔誠的信仰與修道生活。
+<div id="book-viewport">
+    <div id="highlight-layer"></div>
+    <div id="content-area">奧古斯丁第 130 封信（約寫於公元 412 年）的收信人，是羅馬帝國晚期極具聲望的基督徒貴婦安尼西亞·法爾托尼亞·普羅巴（Anicia Faltonia Proba，卒於約 432 年）。她出身顯赫且家財萬貫，但在經歷戰亂逃亡與早年喪夫後，選擇在北非過著虔誠的信仰與修道生活。
 以下為普羅巴的詳細身世與歷史背景：
 
 1. 顯赫的羅馬貴族世家
@@ -531,50 +836,738 @@
 因為，你的良⼼向上帝負責；⾄於彼此，你們除了互相相愛之外，什麼都不⽋。
 願那能充充⾜⾜成就⼀切、超過我們所求所想的主，垂聽你們的禱告。
     
-——奧古斯丁
+——奧古斯丁</div>
+</div>
 
-    
+<div id="selection-toolbar" onclick="openNoteModalFromSelection()">✏️ 寫 Note</div>
+
+<div id="note-popover" role="tooltip">
+    <div id="popover-quote" class="popover-quote"></div>
+    <div id="popover-note" class="popover-note"></div>
+    <div class="popover-actions">
+        <button type="button" onclick="editPopoverNote()">編輯</button>
+        <button type="button" class="danger" onclick="deletePopoverNote()">刪除</button>
+    </div>
+</div>
+
+<div id="reader-controls">
+    <button onclick="changePage(-1)">◀</button>
+    <button onclick="changeFontSize(-2)">A-</button>
+    <span id="size-indicator" style="font-size:12px;">100%</span>
+    <button onclick="changeFontSize(2)">A+</button>
+
+    <button onclick="changeWidth(-5)">↔-</button>
+    <span id="width-indicator" style="font-size:12px;">35%</span>
+    <button onclick="changeWidth(5)">↔+</button>
+
+    <button onclick="changePage(1)">▶</button>
+    <button onclick="openSearchModal()" title="搜尋">🔍</button>
+    <button onclick="toggleDarkMode()" title="深色模式">🌓</button>
+    <button onclick="toggleSidebar()" title="書籤與筆記">📋</button>
+</div>
+
+<!-- 側邊欄：書籤 / 筆記 -->
+<div id="sidebar">
+    <div class="tab-bar">
+        <button id="tab-bookmarks" class="tab-btn active" onclick="switchSidebarTab('bookmarks')">🔖 書籤</button>
+        <button id="tab-notes" class="tab-btn" onclick="switchSidebarTab('notes')">📝 筆記</button>
+    </div>
+
+    <div id="sidebar-bookmarks">
+        <div id="bookmark-list"></div>
+        <hr style="margin: 18px 0; opacity: 0.3;">
+        <button onclick="addBookmark()" style="width:100%; padding:12px; background:#4CAF50; color:white; border:none; border-radius:10px; font-size:15px;">🔖 儲存目前頁面首行</button>
+    </div>
+
+    <div id="sidebar-notes" style="display:none;">
+        <div id="note-list"></div>
+    </div>
+
+    <button onclick="toggleSidebar()" style="width:100%; margin-top:14px; padding:10px; background:#eee; color:#333; border:none; border-radius:10px;">關閉</button>
+</div>
+
+<!-- Note 編輯彈窗 -->
+<div id="note-modal" class="modal-backdrop">
+    <div class="modal-card">
+        <h3 style="margin-top:0;">新增 / 編輯筆記</h3>
+        <div id="note-quote-preview" class="quote-box"></div>
+        <textarea id="note-input" rows="4" placeholder="輸入你的筆記內容..."></textarea>
+        <div class="modal-actions">
+            <button class="btn-secondary" onclick="closeNoteModal()">取消</button>
+            <button class="btn-primary" onclick="saveNote()">儲存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 搜尋彈窗 -->
+<div id="search-modal" class="modal-backdrop">
+    <div class="modal-card">
+        <h3 style="margin-top:0;">搜尋電子書與筆記</h3>
+        <input id="search-input" type="search" placeholder="輸入關鍵字..." oninput="runSearch()">
+        <div class="tab-bar" style="margin-top:10px;">
+            <button id="search-scope-all" class="tab-btn active" onclick="setSearchScope('all')">全部</button>
+            <button id="search-scope-book" class="tab-btn" onclick="setSearchScope('book')">書本內容</button>
+            <button id="search-scope-notes" class="tab-btn" onclick="setSearchScope('notes')">筆記</button>
+        </div>
+        <div id="search-results"></div>
+        <div class="modal-actions">
+            <button class="btn-secondary" onclick="closeSearchModal()">關閉</button>
+        </div>
+    </div>
 </div>
 
 <script>
     let currentFontSize = parseInt(localStorage.getItem('fSize')) || 20;
-    let currentWidth = parseInt(localStorage.getItem('cWidth')) || 35; // 預設 35%
-    let bookmarks = JSON.parse(localStorage.getItem('bks')) || [];
+    let currentWidth = parseInt(localStorage.getItem('cWidth')) || 35;
+    let bookmarks = JSON.parse(localStorage.getItem('bks_v3')) || [];
+    let notes = JSON.parse(localStorage.getItem('notes_v1')) || [];
 
-    // 動態更新寬度函式
-    function applyWidth() {
-        document.documentElement.style.setProperty('--content-width', currentWidth + '%');
-        document.getElementById('width-indicator').innerText = currentWidth + '%';
-        localStorage.setItem('cWidth', currentWidth); // 記住使用者設定
+    let currentPage = 0;
+    let totalPages = 1;
+    let pageStep = 0;
+    const PAGE_GAP = 40;
+
+    let activeSidebarTab = 'bookmarks';
+    let searchScope = 'all';
+    let pendingSelection = null;
+    let activePopoverNoteId = null;
+    let hidePopoverTimer = null;
+    let noteHitRects = [];
+
+    const viewport = document.getElementById('book-viewport');
+    const contentArea = document.getElementById('content-area');
+    const highlightLayer = document.getElementById('highlight-layer');
+    const selectionToolbar = document.getElementById('selection-toolbar');
+    const notePopover = document.getElementById('note-popover');
+
+    function getTextNodesWithOffsets() {
+        const walker = document.createTreeWalker(contentArea, NodeFilter.SHOW_TEXT, null);
+        const list = [];
+        let node, offset = 0;
+        while ((node = walker.nextNode())) {
+            list.push({ node, start: offset, end: offset + node.nodeValue.length });
+            offset += node.nodeValue.length;
+        }
+        return list;
     }
 
-    function changeWidth(delta) {
-        currentWidth += delta;
-        if (currentWidth < 20) currentWidth = 20; // 最小限制 20%
-        if (currentWidth > 90) currentWidth = 90; // 最大限制 90%
-        applyWidth();
+    function createRangeFromOffsets(startIdx, endIdx) {
+        const nodes = getTextNodesWithOffsets();
+        const range = document.createRange();
+        let startSet = false, endSet = false;
+        for (const item of nodes) {
+            const len = item.node.nodeValue.length;
+            if (!startSet && startIdx >= item.start && startIdx <= item.end) {
+                range.setStart(item.node, Math.min(len, startIdx - item.start));
+                startSet = true;
+            }
+            if (startSet && endIdx >= item.start && endIdx <= item.end) {
+                range.setEnd(item.node, Math.min(len, endIdx - item.start));
+                endSet = true;
+                break;
+            }
+        }
+        return (startSet && endSet) ? range : null;
     }
 
-    function applyFS() {
-        const area = document.getElementById('content-area');
-        area.style.setProperty('font-size', currentFontSize + 'px', 'important');
-        const tags = area.querySelectorAll('*');
-        tags.forEach(t => {
-            t.style.setProperty('font-size', currentFontSize + 'px', 'important');
-            t.style.setProperty('line-height', '1.8', 'important');
+    function extractSentence(fullText, startIdx) {
+        const slice = fullText.slice(startIdx, startIdx + 45);
+        const match = slice.match(/^[^\n。！？；：……]+[。！？；：……]?/);
+        let sentence = (match ? match[0] : slice).replace(/\s+/g, ' ').trim();
+        if (!sentence) sentence = fullText.slice(startIdx, startIdx + 30).trim();
+        if (sentence.length > 32) sentence = sentence.slice(0, 32) + '…';
+        return sentence;
+    }
+
+    function paginate(keepCharIndex = null) {
+        const style = window.getComputedStyle(viewport);
+        const innerWidth = viewport.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        if (innerWidth <= 0) return;
+
+        contentArea.style.transition = 'none';
+        highlightLayer.style.transition = 'none';
+        contentArea.style.transform = 'translateX(0px)';
+        highlightLayer.style.transform = 'translateX(0px)';
+
+        contentArea.style.columnWidth = innerWidth + 'px';
+        contentArea.style.columnGap = PAGE_GAP + 'px';
+        contentArea.style.width = innerWidth + 'px';
+
+        const scrollW = contentArea.scrollWidth;
+        pageStep = innerWidth + PAGE_GAP;
+        totalPages = Math.max(1, Math.round((scrollW + PAGE_GAP) / pageStep));
+        highlightLayer.style.width = scrollW + 'px';
+
+        if (keepCharIndex !== null) {
+            currentPage = findPageByCharIndex(keepCharIndex);
+        } else if (currentPage >= totalPages) {
+            currentPage = totalPages - 1;
+        }
+
+        renderHighlights();
+        applyPageTransform(false);
+
+        requestAnimationFrame(() => {
+            contentArea.style.transition = '';
+            highlightLayer.style.transition = '';
         });
-        document.getElementById('size-indicator').innerText = Math.round((currentFontSize/20)*100) + '%';
-        localStorage.setItem('fSize', currentFontSize);
     }
 
-    function changeFontSize(n) {
-        currentFontSize += n;
-        if (currentFontSize < 12) currentFontSize = 12;
-        applyFS();
+    function applyPageTransform(smooth = true) {
+        if (!smooth) {
+            contentArea.style.transition = 'none';
+            highlightLayer.style.transition = 'none';
+        }
+        const tx = `translateX(${-currentPage * pageStep}px)`;
+        contentArea.style.transform = tx;
+        highlightLayer.style.transform = tx;
+        document.getElementById('page-indicator').innerText = `${currentPage + 1} / ${totalPages}`;
+        updatePageBookmarkIcon();
+        if (!smooth) {
+            contentArea.offsetHeight;
+            contentArea.style.transition = '';
+            highlightLayer.style.transition = '';
+        }
     }
 
     function changePage(dir) {
-        window.scrollBy({ top: window.innerHeight * 0.8 * dir, behavior: 'smooth' });
+        hideNotePopoverNow();
+        const nextPage = currentPage + dir;
+        if (nextPage < 0 || nextPage >= totalPages) return;
+        currentPage = nextPage;
+        applyPageTransform(true);
+    }
+
+    function getFirstVisibleLineInfo() {
+        const vpRect = viewport.getBoundingClientRect();
+        const nodes = getTextNodesWithOffsets();
+        const fullText = contentArea.textContent;
+        for (const item of nodes) {
+            const text = item.node.nodeValue;
+            for (let i = 0; i < text.length; i++) {
+                if (text[i].trim() === '') continue;
+                const range = document.createRange();
+                range.setStart(item.node, i);
+                range.setEnd(item.node, i + 1);
+                const rect = range.getBoundingClientRect();
+                if (rect.width > 0 && rect.left >= vpRect.left - 2 && rect.right <= vpRect.right + 4 &&
+                    rect.top >= vpRect.top - 2 && rect.bottom <= vpRect.bottom + 2) {
+                    const charIndex = item.start + i;
+                    return { charIndex, snippet: extractSentence(fullText, charIndex) };
+                }
+            }
+        }
+        return { charIndex: 0, snippet: extractSentence(fullText, 0) };
+    }
+
+    function findPageByCharIndex(targetIndex) {
+        const contentLeft = contentArea.getBoundingClientRect().left;
+        const nodes = getTextNodesWithOffsets();
+        for (const item of nodes) {
+            if (targetIndex >= item.start && targetIndex < item.end) {
+                const range = document.createRange();
+                range.setStart(item.node, targetIndex - item.start);
+                range.setEnd(item.node, Math.min(item.node.nodeValue.length, targetIndex - item.start + 1));
+                const relativeX = range.getBoundingClientRect().left - contentLeft;
+                return Math.max(0, Math.min(totalPages - 1, Math.floor((relativeX + 10) / pageStep)));
+            }
+        }
+        return 0;
+    }
+
+    /* 即時 Note 預覽氣泡控制 */
+    function positionPopover(targetRect) {
+        notePopover.style.display = 'block';
+        const popRect = notePopover.getBoundingClientRect();
+        const margin = 10;
+
+        let left = targetRect.left + targetRect.width / 2 - popRect.width / 2;
+        left = Math.max(margin, Math.min(window.innerWidth - popRect.width - margin, left));
+
+        let top = targetRect.top - popRect.height - 10;
+        if (top < margin) {
+            top = Math.min(window.innerHeight - popRect.height - margin, targetRect.bottom + 10);
+        }
+
+        notePopover.style.left = left + 'px';
+        notePopover.style.top = top + 'px';
+    }
+
+    function showNotePopover(noteId, targetEl) {
+        const target = notes.find(n => n.id === noteId);
+        if (!target || !targetEl) return;
+        clearTimeout(hidePopoverTimer);
+        activePopoverNoteId = noteId;
+        document.getElementById('popover-quote').innerText = `「${target.quote}」`;
+        document.getElementById('popover-note').innerText = target.note;
+        positionPopover(targetEl.getBoundingClientRect());
+    }
+
+    function scheduleHidePopover(delay = 180) {
+        clearTimeout(hidePopoverTimer);
+        hidePopoverTimer = setTimeout(() => {
+            notePopover.style.display = 'none';
+            activePopoverNoteId = null;
+        }, delay);
+    }
+
+    function hideNotePopoverNow() {
+        clearTimeout(hidePopoverTimer);
+        notePopover.style.display = 'none';
+        activePopoverNoteId = null;
+    }
+
+    function editPopoverNote() {
+        const id = activePopoverNoteId;
+        hideNotePopoverNow();
+        if (id) openNoteModalForEdit(id);
+    }
+
+    function deletePopoverNote() {
+        const id = activePopoverNoteId;
+        hideNotePopoverNow();
+        if (id) deleteNote(id);
+    }
+
+    notePopover.addEventListener('mouseenter', () => clearTimeout(hidePopoverTimer));
+    notePopover.addEventListener('mouseleave', () => scheduleHidePopover(140));
+
+    function rebuildNoteHitRects() {
+        noteHitRects = [];
+        highlightLayer.querySelectorAll('.note-mark-box[data-note-id]').forEach((box) => {
+            noteHitRects.push({ noteId: box.dataset.noteId, el: box });
+        });
+    }
+
+    function findNoteAtPoint(clientX, clientY) {
+        const pad = 4;
+        for (let i = noteHitRects.length - 1; i >= 0; i--) {
+            const item = noteHitRects[i];
+            const r = item.el.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0) continue;
+            if (
+                clientX >= r.left - pad &&
+                clientX <= r.right + pad &&
+                clientY >= r.top - pad &&
+                clientY <= r.bottom + pad
+            ) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    // 電腦：滑鼠移過有 Note 的文字時自動顯示氣泡
+    document.addEventListener('mousemove', (e) => {
+        if (e.pointerType === 'touch') return;
+        if (e.target.closest('#note-popover') || e.target.closest('#note-modal') ||
+            e.target.closest('#search-modal') || e.target.closest('#sidebar')) {
+            clearTimeout(hidePopoverTimer);
+            return;
+        }
+
+        const hit = findNoteAtPoint(e.clientX, e.clientY);
+        if (hit) {
+            if (activePopoverNoteId !== hit.noteId || notePopover.style.display !== 'block') {
+                showNotePopover(hit.noteId, hit.el);
+            } else {
+                clearTimeout(hidePopoverTimer);
+            }
+        } else if (notePopover.style.display === 'block') {
+            scheduleHidePopover(180);
+        }
+    });
+
+    // 手機 / 桌機點一下：若點在有 Note 的文字上，直接顯示氣泡
+    contentArea.addEventListener('click', (e) => {
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed) return;
+
+        const hit = findNoteAtPoint(e.clientX, e.clientY);
+        if (hit) {
+            e.stopPropagation();
+            if (activePopoverNoteId === hit.noteId && notePopover.style.display === 'block') {
+                hideNotePopoverNow();
+            } else {
+                showNotePopover(hit.noteId, hit.el);
+            }
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('#content-area') && !e.target.closest('#note-popover')) {
+            hideNotePopoverNow();
+        }
+    });
+
+    function renderHighlights() {
+        highlightLayer.innerHTML = '';
+        const contentRect = contentArea.getBoundingClientRect();
+        const fullText = contentArea.textContent;
+
+        // 書籤標記
+        bookmarks.forEach((bk) => {
+            const len = Math.max(1, (bk.snippet || '').replace(/…$/, '').length);
+            const range = createRangeFromOffsets(bk.charIndex, Math.min(fullText.length, bk.charIndex + len));
+            if (!range) return;
+            const rects = Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0);
+            if (!rects.length) return;
+            const first = rects[0];
+            const box = document.createElement('div');
+            box.className = 'bk-mark-box';
+            box.style.left = (first.left - contentRect.left - 4) + 'px';
+            box.style.top = (first.top - contentRect.top) + 'px';
+            box.style.width = Math.min(first.width + 8, pageStep - 16) + 'px';
+            box.style.height = first.height + 'px';
+            highlightLayer.appendChild(box);
+        });
+
+        // Note 標記
+        notes.forEach((n) => {
+            const range = createRangeFromOffsets(n.startIndex, n.endIndex);
+            if (!range) return;
+            const rects = Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0);
+            rects.forEach((r) => {
+                const box = document.createElement('div');
+                box.className = 'note-mark-box';
+                box.dataset.noteId = n.id;
+                box.style.left = (r.left - contentRect.left) + 'px';
+                box.style.top = (r.top - contentRect.top) + 'px';
+                box.style.width = r.width + 'px';
+                box.style.height = r.height + 'px';
+                highlightLayer.appendChild(box);
+            });
+        });
+
+        rebuildNoteHitRects();
+    }
+
+   // 反白偵測：優先在反白文字下方顯示「✏️ 寫 Note」，避開手機上方選單與底部控制列
+    function handleSelectionChange() {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || !contentArea.contains(sel.anchorNode) || !contentArea.contains(sel.focusNode)) {
+            selectionToolbar.style.display = 'none';
+            return;
+        }
+        const quote = sel.toString().trim();
+        if (!quote) {
+            selectionToolbar.style.display = 'none';
+            return;
+        }
+        const range = sel.getRangeAt(0);
+        const rects = Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0);
+        const rect = rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
+        if (!rect.width && !rect.height) return;
+
+        selectionToolbar.style.display = 'block';
+        const tbRect = selectionToolbar.getBoundingClientRect();
+        const margin = 12;
+        const controlsReserve = 120; // 預留底部控制列安全高度
+
+        let left = rect.left + rect.width / 2 - tbRect.width / 2;
+        left = Math.max(margin, Math.min(window.innerWidth - tbRect.width - margin, left));
+
+        // 優先放在反白文字下方
+        let top = rect.bottom + 12;
+        if (top + tbRect.height > window.innerHeight - controlsReserve) {
+            // 下方空間不夠時改放上方，但避免貼死最頂端
+            top = Math.max(54, rect.top - tbRect.height - 12);
+        }
+
+        selectionToolbar.style.left = left + 'px';
+        selectionToolbar.style.top = top + 'px';
+    }
+
+    document.addEventListener('mouseup', () => setTimeout(handleSelectionChange, 10));
+    document.addEventListener('touchend', () => setTimeout(handleSelectionChange, 60));
+
+    function getOffsetsFromSelection() {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return null;
+        const range = sel.getRangeAt(0);
+        const nodes = getTextNodesWithOffsets();
+
+        let startIndex = null, endIndex = null;
+        for (const item of nodes) {
+            if (item.node === range.startContainer) startIndex = item.start + range.startOffset;
+            if (item.node === range.endContainer) endIndex = item.start + range.endOffset;
+        }
+        if (startIndex === null || endIndex === null) return null;
+        if (startIndex > endIndex) [startIndex, endIndex] = [endIndex, startIndex];
+        return { startIndex, endIndex, quote: contentArea.textContent.slice(startIndex, endIndex).trim() };
+    }
+
+    function openNoteModalFromSelection() {
+        hideNotePopoverNow();
+        const info = getOffsetsFromSelection();
+        if (!info || !info.quote) return;
+        pendingSelection = { ...info, editingId: null };
+        document.getElementById('note-quote-preview').innerText = `「${info.quote}」`;
+        document.getElementById('note-input').value = '';
+        document.getElementById('note-modal').classList.add('open');
+        selectionToolbar.style.display = 'none';
+        window.getSelection().removeAllRanges();
+    }
+
+    function openNoteModalForEdit(id) {
+        const target = notes.find(n => n.id === id);
+        if (!target) return;
+        pendingSelection = {
+            startIndex: target.startIndex,
+            endIndex: target.endIndex,
+            quote: target.quote,
+            editingId: target.id
+        };
+        document.getElementById('note-quote-preview').innerText = `「${target.quote}」`;
+        document.getElementById('note-input').value = target.note;
+        document.getElementById('note-modal').classList.add('open');
+    }
+
+    function closeNoteModal() {
+        pendingSelection = null;
+        document.getElementById('note-modal').classList.remove('open');
+    }
+
+    function saveNote() {
+        const noteText = document.getElementById('note-input').value.trim();
+        if (!pendingSelection) return;
+        if (!noteText) {
+            alert('請輸入筆記內容');
+            return;
+        }
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        if (pendingSelection.editingId) {
+            const idx = notes.findIndex(n => n.id === pendingSelection.editingId);
+            if (idx !== -1) notes[idx] = { ...notes[idx], note: noteText, time };
+        } else {
+            notes.unshift({
+                id: Date.now().toString(),
+                startIndex: pendingSelection.startIndex,
+                endIndex: pendingSelection.endIndex,
+                quote: pendingSelection.quote,
+                note: noteText,
+                time
+            });
+        }
+        localStorage.setItem('notes_v1', JSON.stringify(notes));
+        renderHighlights();
+        renderNotes();
+        closeNoteModal();
+    }
+
+    function deleteNote(id) {
+        notes = notes.filter(n => n.id !== id);
+        localStorage.setItem('notes_v1', JSON.stringify(notes));
+        renderHighlights();
+        renderNotes();
+    }
+
+    function renderNotes() {
+        const container = document.getElementById('note-list');
+        if (!notes.length) {
+            container.innerHTML = '<p style="color:#888; font-size:14px;">反白書本文字即可新增筆記。</p>';
+            return;
+        }
+        container.innerHTML = notes.map(n => `
+            <div class="list-item">
+                <div class="bk-text-wrap" onclick="jumpToCharIndex(${n.startIndex})">
+                    <div class="bk-snippet">「${escapeHtml(n.quote)}」</div>
+                    <div class="note-body">${escapeHtml(n.note)}</div>
+                    <div class="bk-meta">紀錄於 ${n.time} · 滑鼠移過或點選藍線可查看</div>
+                </div>
+                <span class="bk-del" onclick="deleteNote('${n.id}')">刪除</span>
+            </div>
+        `).join('');
+    }
+
+    // 書籤功能
+    function addBookmark() {
+        const { charIndex, snippet } = getFirstVisibleLineInfo();
+        if (bookmarks.some(b => Math.abs(b.charIndex - charIndex) <= 2)) {
+            alert('此頁首行已加入書籤');
+            return;
+        }
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        bookmarks.unshift({ charIndex, snippet, time });
+        localStorage.setItem('bks_v3', JSON.stringify(bookmarks));
+        renderHighlights();
+        updatePageBookmarkIcon();
+        renderBks();
+    }
+
+    function updatePageBookmarkIcon() {
+        const btn = document.getElementById('page-bookmark-btn');
+        btn.classList.toggle('active', bookmarks.some(b => findPageByCharIndex(b.charIndex) === currentPage));
+    }
+
+    function renderBks() {
+        const container = document.getElementById('bookmark-list');
+        if (!bookmarks.length) {
+            container.innerHTML = '<p style="color:#888; font-size:14px;">目前尚未有任何書籤。</p>';
+            return;
+        }
+        container.innerHTML = bookmarks.map((b, i) => `
+            <div class="list-item">
+                <div class="bk-text-wrap" onclick="jumpToCharIndex(${b.charIndex})">
+                    <div class="bk-snippet">「${escapeHtml(b.snippet)}」</div>
+                    <div class="bk-meta">紀錄於 ${b.time}</div>
+                </div>
+                <span class="bk-del" onclick="delBk(${i})">刪除</span>
+            </div>
+        `).join('');
+    }
+
+    function delBk(i) {
+        bookmarks.splice(i, 1);
+        localStorage.setItem('bks_v3', JSON.stringify(bookmarks));
+        renderHighlights();
+        renderBks();
+        updatePageBookmarkIcon();
+    }
+
+    function jumpToCharIndex(charIndex) {
+        hideNotePopoverNow();
+        paginate(charIndex);
+        if (document.getElementById('sidebar').classList.contains('open')) toggleSidebar();
+        closeSearchModal();
+    }
+
+    // 側邊欄分頁切換
+    function switchSidebarTab(tab) {
+        activeSidebarTab = tab;
+        document.getElementById('tab-bookmarks').classList.toggle('active', tab === 'bookmarks');
+        document.getElementById('tab-notes').classList.toggle('active', tab === 'notes');
+        document.getElementById('sidebar-bookmarks').style.display = tab === 'bookmarks' ? 'block' : 'none';
+        document.getElementById('sidebar-notes').style.display = tab === 'notes' ? 'block' : 'none';
+        if (tab === 'bookmarks') renderBks();
+        else renderNotes();
+    }
+
+    function toggleSidebar() {
+        hideNotePopoverNow();
+        const sb = document.getElementById('sidebar');
+        sb.classList.toggle('open');
+        if (sb.classList.contains('open')) switchSidebarTab(activeSidebarTab);
+    }
+
+    // 搜尋功能（電子書內容 + 筆記）
+    function openSearchModal() {
+        hideNotePopoverNow();
+        document.getElementById('search-modal').classList.add('open');
+        const input = document.getElementById('search-input');
+        input.focus();
+        runSearch();
+    }
+
+    function closeSearchModal() {
+        document.getElementById('search-modal').classList.remove('open');
+    }
+
+    function setSearchScope(scope) {
+        searchScope = scope;
+        ['all', 'book', 'notes'].forEach(s => {
+            document.getElementById('search-scope-' + s).classList.toggle('active', s === scope);
+        });
+        runSearch();
+    }
+
+    function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function highlightKeyword(text, kw) {
+        const safe = escapeHtml(text);
+        if (!kw) return safe;
+        const escapedKw = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return safe.replace(new RegExp(escapedKw, 'gi'), m => `<mark class="hit">${m}</mark>`);
+    }
+
+    function runSearch() {
+        const kw = document.getElementById('search-input').value.trim();
+        const container = document.getElementById('search-results');
+        if (!kw) {
+            container.innerHTML = '<p style="color:#888; font-size:13px;">請輸入關鍵字搜尋電子書或筆記。</p>';
+            return;
+        }
+        const lowerKw = kw.toLowerCase();
+        const results = [];
+
+        if (searchScope === 'all' || searchScope === 'book') {
+            const text = contentArea.textContent;
+            let pos = 0, count = 0;
+            while ((pos = text.toLowerCase().indexOf(lowerKw, pos)) !== -1 && count < 30) {
+                const start = Math.max(0, pos - 18);
+                const end = Math.min(text.length, pos + kw.length + 24);
+                results.push({
+                    type: 'book',
+                    charIndex: pos,
+                    snippet: (start > 0 ? '…' : '') + text.slice(start, end).replace(/\s+/g, ' ') + (end < text.length ? '…' : '')
+                });
+                pos += kw.length;
+                count++;
+            }
+        }
+
+        if (searchScope === 'all' || searchScope === 'notes') {
+            notes.forEach(n => {
+                if (n.note.toLowerCase().includes(lowerKw) || n.quote.toLowerCase().includes(lowerKw)) {
+                    results.push({
+                        type: 'note',
+                        charIndex: n.startIndex,
+                        quote: n.quote,
+                        snippet: n.note
+                    });
+                }
+            });
+        }
+
+        if (!results.length) {
+            container.innerHTML = '<p style="color:#888; font-size:13px;">找不到符合的結果。</p>';
+            return;
+        }
+
+        container.innerHTML = results.map(r => `
+            <div class="search-result-item" onclick="jumpToCharIndex(${r.charIndex})">
+                <div>
+                    <span class="search-badge ${r.type === 'note' ? 'note' : ''}">${r.type === 'note' ? '筆記' : '書本'}</span>
+                    <span>${highlightKeyword(r.snippet, kw)}</span>
+                </div>
+                ${r.quote ? `<div class="bk-meta" style="margin-top:4px;">原文：${escapeHtml(r.quote)}</div>` : ''}
+            </div>
+        `).join('');
+    }
+
+    // 排版與偏好設定
+    function applyWidth(keepPosition = false) {
+        hideNotePopoverNow();
+        const anchor = keepPosition ? getFirstVisibleLineInfo().charIndex : null;
+        document.documentElement.style.setProperty('--content-width', currentWidth + '%');
+        document.getElementById('width-indicator').innerText = currentWidth + '%';
+        localStorage.setItem('cWidth', currentWidth);
+        paginate(anchor);
+    }
+
+    function changeWidth(delta) {
+        currentWidth = Math.min(90, Math.max(20, currentWidth + delta));
+        applyWidth(true);
+    }
+
+    function applyFS(keepPosition = false) {
+        hideNotePopoverNow();
+        const anchor = keepPosition ? getFirstVisibleLineInfo().charIndex : null;
+        contentArea.style.setProperty('font-size', currentFontSize + 'px', 'important');
+        contentArea.querySelectorAll('*').forEach(t => {
+            t.style.setProperty('font-size', currentFontSize + 'px', 'important');
+            t.style.setProperty('line-height', '1.8', 'important');
+        });
+        document.getElementById('size-indicator').innerText = Math.round((currentFontSize / 20) * 100) + '%';
+        localStorage.setItem('fSize', currentFontSize);
+        paginate(anchor);
+    }
+
+    function changeFontSize(n) {
+        currentFontSize = Math.min(44, Math.max(12, currentFontSize + n));
+        applyFS(true);
     }
 
     function toggleDarkMode() {
@@ -582,46 +1575,43 @@
         localStorage.setItem('dark', document.body.classList.contains('dark-mode'));
     }
 
-    function addBookmark() {
-        const pos = window.scrollY;
-        const time = new Date().toLocaleTimeString();
-        bookmarks.push({ pos, title: "紀錄於 " + time });
-        localStorage.setItem('bks', JSON.stringify(bookmarks));
-        renderBks();
-        alert("已儲存位置");
-        toggleSidebar();
-    }
+    document.addEventListener('keydown', (e) => {
+        if (document.getElementById('note-modal').classList.contains('open') ||
+            document.getElementById('search-modal').classList.contains('open')) {
+            if (e.key === 'Escape') {
+                closeNoteModal();
+                closeSearchModal();
+            }
+            return;
+        }
+        if (e.key === 'ArrowRight') changePage(1);
+        if (e.key === 'ArrowLeft') changePage(-1);
+    });
 
-    function renderBks() {
-        const container = document.getElementById('bookmark-list');
-        container.innerHTML = bookmarks.map((b, i) => `
-            <div class="list-item">
-                <span onclick="jump(${b.pos})">${b.title}</span>
-                <span onclick="delBk(${i})" style="color:red;">刪除</span>
-            </div>
-        `).join('');
-    }
+    let touchStartX = 0;
+    viewport.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    viewport.addEventListener('touchend', (e) => {
+        const diff = touchStartX - e.changedTouches[0].screenX;
+        if (Math.abs(diff) > 45) changePage(diff > 0 ? 1 : -1);
+    }, { passive: true });
 
-    function jump(p) {
-        window.scrollTo({ top: p, behavior: 'smooth' });
-        toggleSidebar();
-    }
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+        hideNotePopoverNow();
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+            paginate(getFirstVisibleLineInfo().charIndex);
+        }, 120);
+    });
 
-    function delBk(i) {
-        bookmarks.splice(i, 1);
-        localStorage.setItem('bks', JSON.stringify(bookmarks));
-        renderBks();
-    }
-
-    function toggleSidebar() {
-        document.getElementById('sidebar').classList.toggle('open');
-        if (document.getElementById('sidebar').classList.contains('open')) renderBks();
-    }
-
-    window.onload = function() {
-        if (localStorage.getItem('dark') === 'true') document.body.classList.add('dark-mode');
-        applyFS();
-        applyWidth(); // 初始化載入寬度設定
+    window.onload = function () {
+        if (localStorage.getItem('dark') === 'true') {
+            document.body.classList.add('dark-mode');
+        }
+        applyFS(false);
+        applyWidth(false);
     };
 </script>
 
